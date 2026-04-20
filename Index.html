@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<title>DDEC - Analizador de Operacion</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0e0e10;--surface:#17171b;--surface2:#1f1f25;
+  --border:#2a2a32;--border2:#3a3a45;
+  --gold:#c9a84c;--gold2:#e2c47a;--gold-dim:#7a5e1e;
+  --text:#f0ead8;--text2:#8a8070;--text3:#5a5448;
+  --green:#22c55e;--amber:#f59e0b;--red:#ef4444;--gray:#6b7280;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --mono:"SF Mono","Courier New",monospace;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh}
+.topbar{background:#0a0a0c;border-bottom:1px solid var(--border);padding:0 20px;height:50px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.topbar-brand{display:flex;align-items:center;gap:10px}
+.topbar-logo{width:28px;height:28px;background:linear-gradient(135deg,#8a5a0a,var(--gold));border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.topbar-name{font-size:13px;font-weight:600;color:var(--text)}
+.topbar-tag{font-size:10px;color:var(--gold-dim);margin-left:4px;font-family:var(--mono)}
+.topbar-ver{font-size:10px;color:var(--text3);font-family:var(--mono)}
+.page{max-width:900px;margin:0 auto;padding:20px 16px 60px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:16px}
+.card-head{padding:14px 20px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.card-head-icon{width:30px;height:30px;border-radius:7px;background:var(--surface2);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.card-head-title{font-size:14px;font-weight:600;color:var(--text)}
+.card-head-sub{font-size:11px;color:var(--text2);margin-top:1px}
+.tabs{display:flex;border-bottom:1px solid var(--border);padding:0 20px}
+.tab-btn{background:none;border:none;border-bottom:2px solid transparent;padding:12px 14px 10px;font:500 13px var(--font);color:var(--text2);cursor:pointer;transition:color .15s,border-color .15s;display:flex;align-items:center;gap:6px}
+.tab-btn.active{color:var(--gold);border-bottom-color:var(--gold)}
+.tab-pane{display:none;padding:20px}
+.tab-pane.active{display:block}
+.form-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px}
+.form-row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.field label{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text2);margin-bottom:4px}
+.field input,.field select{width:100%;height:38px;border:1px solid var(--border);border-radius:7px;padding:0 12px;font-size:13px;font-family:var(--font);color:var(--text);background:var(--surface2);transition:border-color .15s;outline:none}
+.field input:focus,.field select:focus{border-color:var(--gold)}
+.field input::placeholder{color:var(--text3)}
+.field select option{background:var(--surface2)}
+.field-hint{font-size:11px;color:var(--text2);margin-top:4px}
+.price-box{background:linear-gradient(135deg,rgba(201,168,76,.08),rgba(201,168,76,.03));border:1px solid var(--gold-dim);border-radius:10px;padding:14px 18px;margin-bottom:16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.price-icon{width:38px;height:38px;background:linear-gradient(135deg,#6b4408,var(--gold));border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.price-label{font-size:13px;font-weight:600;color:var(--text);margin-bottom:2px}
+.price-sub{font-size:11px;color:var(--text2)}
+.price-input-wrap{margin-left:auto;display:flex;align-items:center;gap:8px}
+.price-prefix{font-size:13px;font-weight:600;color:var(--gold);font-family:var(--mono)}
+.price-input{width:110px;height:38px;border:1px solid var(--gold-dim);border-radius:8px;padding:0 10px;font-size:15px;font-weight:600;font-family:var(--mono);color:var(--gold2);text-align:right;outline:none;background:var(--surface2);transition:border-color .15s}
+.price-input:focus{border-color:var(--gold)}
+.unit-detect{display:none;align-items:center;gap:8px;padding:9px 12px;border-radius:7px;font-size:12px;font-weight:500;margin-bottom:14px}
+.unit-detect.metric{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);color:#4ade80}
+.unit-detect.imperial{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);color:#fbbf24}
+.unit-detect.visible{display:flex}
+.ios-hint{display:none;background:rgba(201,168,76,.1);border:1px solid rgba(201,168,76,.3);border-radius:8px;padding:9px 13px;font-size:12px;color:#e2c47a;margin-bottom:10px;line-height:1.5}
+#drop-pdf{border:2px dashed var(--border2);border-radius:10px;padding:26px 18px;text-align:center;cursor:pointer;transition:all .18s;margin-bottom:14px}
+#drop-pdf:hover,#drop-pdf.drag-over{border-color:var(--gold);background:rgba(201,168,76,.04)}
+#drop-pdf.has-file{border-color:rgba(34,197,94,.5);background:rgba(34,197,94,.05);border-style:solid}
+.drop-icon{width:38px;height:38px;background:var(--surface2);border:1px solid var(--border2);border-radius:9px;display:flex;align-items:center;justify-content:center;margin:0 auto 10px}
+#drop-label{font-size:14px;font-weight:600;color:var(--text);display:block;margin-bottom:3px}
+.drop-sub{font-size:12px;color:var(--text2)}
+.btn{height:40px;border-radius:8px;border:none;cursor:pointer;font-family:var(--font);font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:all .15s;padding:0 18px}
+.btn-primary{background:linear-gradient(135deg,#8a5a0a,var(--gold));color:#0a0a0c;width:100%;letter-spacing:.02em}
+.btn-primary:hover:not(:disabled){background:linear-gradient(135deg,#9a6a1a,var(--gold2))}
+.btn-primary:disabled{background:var(--surface2);color:var(--text3);cursor:not-allowed}
+.btn-outline{background:var(--surface2);color:var(--text);border:1px solid var(--border2)}
+.btn-outline:hover{border-color:var(--gold);color:var(--gold)}
+.btn-sm{height:34px;font-size:12px;padding:0 12px}
+#loading-bar{display:none;align-items:center;gap:10px;font-size:13px;color:var(--text2);margin-top:10px}
+.spin{width:16px;height:16px;border:2px solid var(--border2);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+#error-box{display:none;margin-top:10px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);border-radius:8px;padding:10px 13px;font-size:13px;color:#f87171}
+.action-bar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+#fase-reporte{display:none}
+/* REPORT */
+#report-canvas{background:#0d0d0f;border:1px solid var(--border);border-radius:10px;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.rp-gold-line{height:3px;background:linear-gradient(90deg,transparent,#c9a84c 30%,#e2c47a 50%,#c9a84c 70%,transparent)}
+.rp-header{background:linear-gradient(135deg,#0a0a0c 60%,#161408);border-bottom:1px solid var(--gold-dim);padding:18px 24px 16px;display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.rp-logo-tag{font-size:9px;font-weight:700;letter-spacing:.16em;color:var(--gold-dim);text-transform:uppercase;margin-bottom:6px;font-family:var(--mono)}
+.rp-title{font-size:20px;font-weight:700;color:#fff;margin-bottom:3px;line-height:1.2}
+.rp-period{font-size:11px;color:var(--text2)}
+.rp-score-box{text-align:center;background:rgba(201,168,76,.08);border:1px solid var(--gold-dim);border-radius:9px;padding:10px 18px;min-width:90px;flex-shrink:0}
+.rp-score-num{font-size:34px;font-weight:700;line-height:1;font-family:var(--mono)}
+.rp-score-lbl{font-size:9px;color:var(--gold-dim);text-transform:uppercase;letter-spacing:.12em;margin-top:3px}
+.rp-infobar{background:#111114;border-bottom:1px solid var(--border);padding:10px 24px;display:flex;gap:0;flex-wrap:wrap;align-items:flex-start}
+.rp-info-item{padding:3px 22px 3px 0}
+.rp-info-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);font-weight:600}
+.rp-info-val{font-size:12px;font-weight:600;color:var(--text);margin-top:1px}
+.rp-cost-item{padding:4px 12px;margin-left:auto;background:rgba(201,168,76,.06);border:1px solid var(--gold-dim);border-radius:7px;display:flex;flex-direction:column;align-items:flex-end}
+.rp-cost-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--gold-dim);font-weight:700}
+.rp-cost-val{font-size:15px;font-weight:700;color:var(--gold2);margin-top:1px;font-family:var(--mono)}
+.conv-badge{display:inline-flex;align-items:center;gap:4px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);border-radius:4px;padding:2px 6px;font-size:10px;font-weight:600;color:#fbbf24}
+.rp-body{padding:18px 24px;background:#0d0d0f}
+.sec-title{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--gold-dim);border-bottom:1px solid var(--border);padding-bottom:4px;margin:0 0 11px}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}
+.kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:9px 10px;display:flex;align-items:flex-start;gap:8px}
+.kpi-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;margin-top:4px}
+.kpi-lbl{font-size:9px;color:var(--text2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.kpi-val{font-size:15px;font-weight:700;color:var(--text);line-height:1.1;font-family:var(--mono)}
+.kpi-unit{font-size:9px;color:var(--text3);font-weight:400;font-family:var(--font)}
+.eval-table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px}
+.eval-table th{font-size:9px;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);font-weight:700;padding:0 8px 6px 0;border-bottom:1px solid var(--border);text-align:left}
+.eval-table td{padding:6px 8px 6px 0;border-bottom:1px solid var(--border);vertical-align:middle;color:var(--text)}
+.eval-table tr:last-child td{border-bottom:none}
+.sem{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600}
+.sem-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.sem-green{color:#4ade80}.sem-green .sem-dot{background:var(--green)}
+.sem-amber{color:#fbbf24}.sem-amber .sem-dot{background:var(--amber)}
+.sem-red{color:#f87171}.sem-red .sem-dot{background:var(--red)}
+.sem-gray{color:#6b7280}.sem-gray .sem-dot{background:var(--gray)}
+.diag-pills{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:14px}
+.diag-pill{background:rgba(201,168,76,.1);border:1px solid var(--gold-dim);border-radius:4px;padding:2px 7px;font-size:10px;font-weight:600;color:var(--gold);font-family:var(--mono)}
+.no-diag{font-size:11px;color:var(--text2);margin-bottom:12px}
+.findings-box{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:11px 13px;margin-bottom:14px}
+.finding{display:flex;gap:8px;align-items:flex-start;font-size:11px;color:#c8c0b0;line-height:1.55;padding-bottom:7px;margin-bottom:7px;border-bottom:1px solid var(--border)}
+.finding:last-child{padding-bottom:0;margin-bottom:0;border-bottom:none}
+.finding-bullet{width:13px;height:13px;border-radius:50%;flex-shrink:0;margin-top:1px}
+.rp-footer{background:#0a0a0c;border-top:1px solid var(--border);padding:9px 24px;display:flex;justify-content:space-between;align-items:center}
+.rp-footer span{font-size:10px;color:var(--text3);font-family:var(--mono)}
+@media(max-width:650px){
+  .topbar{padding:0 14px}.topbar-tag{display:none}
+  .page{padding:14px 10px 50px}
+  .form-row,.form-row-2{grid-template-columns:1fr}
+  .tabs{padding:0 12px}.tab-btn{padding:10px 10px 8px;font-size:12px}
+  .tab-pane{padding:14px}
+  .price-box{gap:8px}.price-input-wrap{margin-left:0;width:100%}.price-input{width:100%;text-align:left}
+  .kpi-grid{grid-template-columns:1fr 1fr}
+  .rp-header{flex-direction:column;gap:10px;padding:14px 16px 12px}
+  .rp-score-box{align-self:flex-start;padding:7px 14px}.rp-score-num{font-size:26px}
+  .rp-infobar{padding:8px 16px}
+  .rp-info-item{padding:2px 14px 2px 0;flex:0 0 50%}
+  .rp-cost-item{margin-left:0;margin-top:7px;width:100%;align-items:flex-start}
+  .rp-body{padding:12px 16px}.kpi-val{font-size:14px}.rp-title{font-size:16px}
+  .eval-table{font-size:11px}.eval-table th,.eval-table td{padding:5px 5px 5px 0}
+  .action-bar{gap:6px}.btn-sm{height:32px;font-size:11px;padding:0 10px}
+  .finding{font-size:11px}
+  .rp-footer{padding:8px 16px;flex-direction:column;gap:3px;text-align:center}
+}
+@media print{
+  @page{margin:10mm;size:A4}
+  body{background:#fff!important;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .topbar,.card,.action-bar,.ios-hint{display:none!important}
+  #fase-reporte{display:block!important}
+  #report-canvas{border:none!important;border-radius:0!important;background:#fff!important}
+  .rp-header{background:#1a1a2e!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .rp-body{background:#fff!important}
+  .page{padding:0;max-width:100%}
+  .finding,.kpi-card,.eval-table td{color:#111!important}
+  .rp-footer span{color:#555!important}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-brand">
+    <div class="topbar-logo">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+        <rect x="2" y="9" width="3" height="4" rx="1" fill="rgba(0,0,0,.5)"/>
+        <rect x="6" y="5" width="3" height="8" rx="1" fill="rgba(0,0,0,.4)"/>
+        <rect x="10" y="1" width="3" height="12" rx="1" fill="rgba(0,0,0,.35)"/>
+      </svg>
+    </div>
+    <span class="topbar-name">DDEC Reports</span>
+    <span class="topbar-tag">Analizador de Operaci&#243;n</span>
+  </div>
+  <span class="topbar-ver">v5.0 offline</span>
+</div>
+<div class="page">
+<div class="card" id="fase-form">
+  <div class="card-head">
+    <div class="card-head-icon">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M2 4h11M2 7.5h8M2 11h5" stroke="#c9a84c" stroke-width="1.4" stroke-linecap="round"/></svg>
+    </div>
+    <div>
+      <div class="card-head-title">Generador de Reporte Ejecutivo DDEC</div>
+      <div class="card-head-sub">Sin conexi&#243;n a internet requerida &bull; Compatible con iPhone y Android</div>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" id="tb-datos" onclick="switchTab('datos')">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="1" y="1" width="10" height="10" rx="2" stroke="currentColor" stroke-width="1.2"/><path d="M3.5 5h5M3.5 7h3" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+      Datos del veh&#237;culo
+    </button>
+    <button class="tab-btn" id="tb-config" onclick="switchTab('config')">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="1.8" stroke="currentColor" stroke-width="1.1"/><path d="M6 1v1.3M6 9.7V11M1 6h1.3M9.7 6H11M2.4 2.4l.9.9M8.7 8.7l.9.9M8.7 3.3l-.9.9M3.3 8.7l-.9.9" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+      Configuraci&#243;n
+    </button>
+  </div>
+  <div class="tab-pane active" id="tab-datos">
+    <div class="form-row">
+      <div class="field"><label>Cliente</label><input type="text" id="in-cliente" placeholder="Nombre del cliente"></div>
+      <div class="field"><label>No. Econ&#243;mico</label><input type="text" id="in-eco" placeholder="Ej. ECO-001"></div>
+      <div class="field"><label>VIN / No. de Serie</label><input type="text" id="in-vin" placeholder="N&#250;mero de serie"></div>
+    </div>
+    <div id="unit-badge" class="unit-detect">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><circle cx="6.5" cy="6.5" r="5.5" stroke="currentColor" stroke-width="1.2"/><path d="M6.5 4v3.2l1.8.9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+      <span id="unit-badge-text">Sistema detectado</span>
+    </div>
+    <div id="drop-pdf" onclick="document.getElementById('fi').click()"
+         ondragover="event.preventDefault();this.classList.add('drag-over')"
+         ondragleave="this.classList.remove('drag-over')"
+         ondrop="handleDrop(event)">
+      <div class="drop-icon" id="drop-icon">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <path d="M9 12V3M9 3L6 6M9 3l3 3" stroke="#c9a84c" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M2 13v1.5A1.5 1.5 0 003.5 16h11a1.5 1.5 0 001.5-1.5V13" stroke="#c9a84c" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <strong id="drop-label">Seleccionar reporte DDEC (PDF)</strong>
+      <p class="drop-sub" id="drop-sub">Toca aqu&#237; para seleccionar &bull; Sin internet requerido &bull; M&#233;trico e imperial</p>
+      <input type="file" id="fi" accept=".pdf,application/pdf" style="display:none" onchange="setFile(this.files[0])">
+    </div>
+    <button class="btn btn-primary" id="btn-gen" onclick="generar()" disabled>
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      Generar reporte ejecutivo
+    </button>
+    <div id="loading-bar"><div class="spin"></div><span id="load-msg">Leyendo PDF&#8230;</span></div>
+    <div id="error-box"></div>
+  </div>
+  <div class="tab-pane" id="tab-config">
+    <div class="price-box">
+      <div class="price-icon">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <circle cx="9" cy="9" r="6.5" stroke="rgba(0,0,0,.4)" stroke-width="1.3"/>
+          <path d="M9 4.5V6M9 12v1.5M6.5 9.5c0 1 .8 1.8 1.8 1.8h1.4a1.8 1.8 0 000-3.6H8.3a1.8 1.8 0 010-3.6h1.4A1.8 1.8 0 0111.5 6" stroke="rgba(0,0,0,.55)" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div><div class="price-label">Precio actual del Diesel</div><div class="price-sub">Para calcular el costo de marcha lenta</div></div>
+      <div class="price-input-wrap">
+        <span class="price-prefix">$</span>
+        <input type="number" class="price-input" id="in-precio" value="24.50" min="0" step="0.01">
+        <span class="price-prefix" style="font-size:11px">/L</span>
+      </div>
+    </div>
+    <div class="form-row-2">
+      <div class="field">
+        <label>Moneda</label>
+        <select id="in-moneda">
+          <option value="MXN">MXN &mdash; Peso mexicano</option>
+          <option value="USD">USD &mdash; D&#243;lar</option>
+          <option value="COP">COP &mdash; Peso colombiano</option>
+          <option value="CLP">CLP &mdash; Peso chileno</option>
+          <option value="PEN">PEN &mdash; Sol peruano</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Unidades</label>
+        <select id="in-unidades">
+          <option value="auto" selected>Autom&#225;tico (detectar del PDF)</option>
+          <option value="metric">Siempre m&#233;trico</option>
+        </select>
+        <div class="field-hint">Convierte autom&#225;ticamente millas/galones a km/litros.</div>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="field"><label>Econom&#237;a m&#237;n. (km/L)</label><input type="number" id="umb-eco" value="3.0" min="0" step="0.1"></div>
+      <div class="field"><label>Vel. m&#225;x. (km/h)</label><input type="number" id="umb-vel" value="100" min="0" step="1"></div>
+      <div class="field"><label>Marcha lenta m&#225;x. (%)</label><input type="number" id="umb-ml" value="20" min="0" step="1"></div>
+    </div>
+  </div>
+</div>
+<div id="fase-reporte">
+  <div id="ios-hint" class="ios-hint">
+    &#128241; <strong>En iPhone:</strong> Para guardar el reporte, toca <strong>Imprimir</strong> &#8594; pellizca para hacer zoom en la vista previa &#8594; toca el &#237;cono de compartir &#8594; <strong>Guardar en Archivos</strong> como PDF.
+  </div>
+  <div class="action-bar">
+    <button class="btn btn-outline btn-sm" onclick="window.print()" id="btn-print">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="1" y="4" width="10" height="6" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M3 4V2.5a1 1 0 011-1h4a1 1 0 011 1V4" stroke="currentColor" stroke-width="1.2"/><rect x="3" y="6.5" width="6" height="3" rx=".4" fill="currentColor" opacity=".25"/></svg>
+      Imprimir / Guardar PDF
+    </button>
+    <button class="btn btn-outline btn-sm" onclick="resetApp()" style="margin-left:auto">&#8592; Nuevo reporte</button>
+  </div>
+  <div id="report-canvas">
+    <div class="rp-gold-line"></div>
+    <div class="rp-header">
+      <div>
+        <div class="rp-logo-tag">DDEC Reports&#174; &mdash; Evaluaci&#243;n de operaci&#243;n</div>
+        <div class="rp-title" id="rp-titulo">Informe ejecutivo</div>
+        <div class="rp-period" id="rp-periodo"></div>
+      </div>
+      <div class="rp-score-box">
+        <div class="rp-score-num" id="rp-score">&#8212;</div>
+        <div class="rp-score-lbl">Puntuaci&#243;n / 100</div>
+      </div>
+    </div>
+    <div class="rp-infobar">
+      <div class="rp-info-item"><div class="rp-info-lbl">Cliente</div><div class="rp-info-val" id="rp-cliente">&#8212;</div></div>
+      <div class="rp-info-item"><div class="rp-info-lbl">Econ&#243;mico</div><div class="rp-info-val" id="rp-eco">&#8212;</div></div>
+      <div class="rp-info-item"><div class="rp-info-lbl">VIN / Serie</div><div class="rp-info-val" id="rp-vin">&#8212;</div></div>
+      <div class="rp-info-item"><div class="rp-info-lbl">Od&#243;metro</div><div class="rp-info-val" id="rp-odo">&#8212;</div></div>
+      <div class="rp-info-item"><div class="rp-info-lbl">Fecha</div><div class="rp-info-val" id="rp-fecha">&#8212;</div></div>
+      <div class="rp-info-item" id="rp-conv-item" style="display:none">
+        <div class="rp-info-lbl">Unidades</div>
+        <div class="rp-info-val"><span class="conv-badge" id="rp-conv-badge"></span></div>
+      </div>
+      <div class="rp-cost-item">
+        <div class="rp-cost-lbl">Costo Marcha Lenta</div>
+        <div class="rp-cost-val" id="rp-cost">&#8212;</div>
+      </div>
+    </div>
+    <div class="rp-body">
+      <div class="sec-title">Indicadores clave de operaci&#243;n</div>
+      <div class="kpi-grid" id="rp-kpis"></div>
+      <div class="sec-title">Evaluaci&#243;n detallada</div>
+      <table class="eval-table">
+        <thead><tr>
+          <th style="width:34%">Indicador</th><th style="width:18%">Valor</th>
+          <th style="width:20%">Umbral</th><th style="width:28%">Estado</th>
+        </tr></thead>
+        <tbody id="rp-tabla"></tbody>
+      </table>
+      <div class="sec-title">C&#243;digos de diagn&#243;stico</div>
+      <div id="rp-diag"></div>
+      <div class="sec-title">Hallazgos ejecutivos</div>
+      <div class="findings-box" id="rp-findings"></div>
+    </div>
+    <div style="height:2px;background:linear-gradient(90deg,transparent,#7a5e1e 30%,#c9a84c 50%,#7a5e1e 70%,transparent)"></div>
+    <div class="rp-footer">
+      <span>Generado: <span id="rp-hoy"></span></span>
+      <span>Detroit Diesel Electronic Controls&#174; &mdash; Confidencial</span>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+'use strict';
+
+var pdfFile = null;
+var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (isIOS) document.getElementById('ios-hint').style.display = 'block';
+
+/* === TABS === */
+function switchTab(id) {
+  ['datos','config'].forEach(function(n) {
+    document.getElementById('tb-' + n).classList.toggle('active', n === id);
+    document.getElementById('tab-' + n).classList.toggle('active', n === id);
+  });
+}
+
+/* === FILE === */
+function handleDrop(ev) {
+  ev.preventDefault();
+  document.getElementById('drop-pdf').classList.remove('drag-over');
+  var f = ev.dataTransfer.files[0];
+  if (f) setFile(f);
+}
+function setFile(f) {
+  pdfFile = f;
+  document.getElementById('drop-pdf').classList.add('has-file');
+  document.getElementById('drop-icon').innerHTML = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="7.5" fill="rgba(34,197,94,.15)"/><path d="M5.5 9.5l2.5 2.5 4.5-5" stroke="#22c55e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  document.getElementById('drop-label').textContent = f.name;
+  document.getElementById('drop-sub').textContent = (f.size / 1024).toFixed(0) + ' KB \u2014 listo';
+  document.getElementById('btn-gen').disabled = false;
+  hideError();
+}
+
+/* ============================================================
+   CUSTOM PDF TEXT EXTRACTOR — sin dependencias externas
+   Funciona con PDFs de DDEC Reports (Windows print driver)
+   Maneja streams comprimidos (FlateDecode) y sin comprimir
+   ============================================================ */
+async function extractText(file) {
+  var buf = await file.arrayBuffer();
+  var bytes = new Uint8Array(buf);
+
+  // Paso 1: intentar extraccion directa (streams sin comprimir)
+  var raw = latin1Str(bytes);
+  var text = parsePDFText(raw);
+
+  // Paso 2: si poco texto, descomprimir streams FlateDecode
+  if (text.replace(/\s/g,'').length < 80) {
+    text = await extractCompressed(bytes);
+  }
+
+  // Paso 3: reconstruir lineas por coordenada Y (igual que pdf.js)
+  // Para PDFs con formato de columnas, agrupar por posicion vertical
+  if (text.trim().length > 50) {
+    return text.normalize('NFC');
+  }
+
+  throw new Error('No se pudo extraer texto del PDF. Aseg\u00farate de que sea un reporte DDEC generado con imprimir a PDF (no escaneado).');
+}
+
+function latin1Str(bytes) {
+  var s = '';
+  var len = Math.min(bytes.length, 3000000);
+  for (var i = 0; i < len; i++) {
+    s += String.fromCharCode(bytes[i]);
+  }
+  return s;
+}
+
+function parsePDFText(raw) {
+  var allText = '';
+  // Extraer bloques BT...ET (texto del PDF)
+  var re = /\bBT\b([\s\S]{0,8000}?)\bET\b/g;
+  var m;
+  while ((m = re.exec(raw)) !== null) {
+    var block = m[1];
+    var lineText = '';
+
+    // (string)Tj — mostrar string
+    var tjRe = /\(([^)\\]*(?:\\.[^)\\]*)*)\)\s*Tj/g;
+    var tm;
+    while ((tm = tjRe.exec(block)) !== null) {
+      lineText += pdfDecStr(tm[1]) + ' ';
+    }
+    // [(items)]TJ — mostrar array
+    var tjARe = /\[([^\]]*)\]\s*TJ/g;
+    while ((tm = tjARe.exec(block)) !== null) {
+      var sRe = /\(([^)\\]*(?:\\.[^)\\]*)*)\)/g;
+      var sm;
+      while ((sm = sRe.exec(tm[1])) !== null) {
+        var d = pdfDecStr(sm[1]);
+        if (d.trim()) lineText += d;
+      }
+      lineText += ' ';
+    }
+    // (string)' — nueva linea y mostrar
+    var apoRe = /\(([^)\\]*(?:\\.[^)\\]*)*)\)\s*'/g;
+    while ((tm = apoRe.exec(block)) !== null) {
+      lineText += '\n' + pdfDecStr(tm[1]) + ' ';
+    }
+
+    if (lineText.trim()) allText += lineText + '\n';
+  }
+
+  // Tambien buscar texto fuera de BT/ET (algunos PDFs lo tienen asi)
+  if (allText.trim().length < 50) {
+    var tjDirect = /\(([^)\\]{3,80})\)\s*Tj/g;
+    while ((m = tjDirect.exec(raw)) !== null) {
+      var decoded = pdfDecStr(m[1]);
+      if (decoded.trim().length > 2) allText += decoded + '\n';
+    }
+  }
+  return allText;
+}
+
+function pdfDecStr(s) {
+  return s
+    .replace(/\\n/g, ' ').replace(/\\r/g, ' ').replace(/\\t/g, ' ')
+    .replace(/\\\(/g, '(').replace(/\\\)/g, ')').replace(/\\\\/g, '\\')
+    .replace(/\\(\d{3})/g, function(_, oct) {
+      var code = parseInt(oct, 8);
+      // Latin-1: manejar caracteres acentuados espanol
+      if (code >= 128 && code <= 255) {
+        return new TextDecoder('latin-1').decode(new Uint8Array([code]));
+      }
+      return code < 32 ? ' ' : String.fromCharCode(code);
+    })
+    .replace(/\\(.)/g, '$1');
+}
+
+async function extractCompressed(bytes) {
+  var allText = '';
+  var streamTag  = [115,116,114,101,97,109];  // "stream"
+  var endTag     = [101,110,100,115,116,114,101,97,109]; // "endstream"
+
+  var i = 0;
+  var maxIter = 500; // limite de streams a procesar
+  while (i < bytes.length - 20 && maxIter-- > 0) {
+    if (matchBytes(bytes, i, streamTag)) {
+      var pos = i + 6;
+      if (bytes[pos] === 13) pos++;
+      if (bytes[pos] === 10) pos++;
+      var start = pos;
+      // Buscar endstream (maximo 2MB por stream)
+      var limit = Math.min(start + 2000000, bytes.length - 9);
+      while (pos < limit && !matchBytes(bytes, pos, endTag)) pos++;
+      if (pos > start + 20) {
+        var streamBytes = bytes.slice(start, pos);
+        try {
+          var dec = await decompress(streamBytes);
+          if (dec && dec.length > 0) {
+            var str = new TextDecoder('latin-1').decode(dec);
+            var extracted = parsePDFText(str);
+            if (extracted.trim()) allText += extracted + '\n';
+          }
+        } catch(e) {}
+      }
+      i = pos;
+    }
+    i++;
+  }
+  return allText;
+}
+
+function matchBytes(buf, pos, seq) {
+  if (pos + seq.length > buf.length) return false;
+  for (var k = 0; k < seq.length; k++) if (buf[pos+k] !== seq[k]) return false;
+  return true;
+}
+
+async function decompress(data) {
+  // Intenta deflate (con header zlib, skip 2 bytes)
+  var strategies = [
+    function() { return data.slice(2); }, // zlib (skip CMF+FLG)
+    function() { return data; }            // raw deflate
+  ];
+  var types = ['deflate', 'deflate-raw'];
+  for (var t = 0; t < types.length; t++) {
+    try {
+      var ds = new DecompressionStream(types[t]);
+      var w = ds.writable.getWriter();
+      var r = ds.readable.getReader();
+      w.write(strategies[t]());
+      w.close();
+      var chunks = [];
+      while (true) {
+        var result = await r.read();
+        if (result.done) break;
+        chunks.push(result.value);
+      }
+      var total = chunks.reduce(function(s,c){ return s + c.length; }, 0);
+      var out = new Uint8Array(total);
+      var off = 0;
+      chunks.forEach(function(c){ out.set(c, off); off += c.length; });
+      if (out.length > 0) return out;
+    } catch(e) {}
+  }
+  return null;
+}
+
+/* === UNIT DETECTION & CONVERSION === */
+var MI2KM = 1.60934, GAL2L = 3.78541, MPG2KML = 1.60934 / 3.78541;
+
+function detectUnits(t) {
+  if (/\bmpg\b|mi\/gal/i.test(t)) return 'imperial';
+  if (/\bmph\b/i.test(t) && /\bgal\b/i.test(t)) return 'imperial';
+  if (/km\/L/i.test(t)) return 'metric';
+  var imp = (t.match(/\bmi\b/gi)||[]).length + (t.match(/\bgal\b/gi)||[]).length;
+  var met = (t.match(/\bkm\b/gi)||[]).length + (t.match(/\bL\b/g)||[]).length;
+  return imp > met ? 'imperial' : 'metric';
+}
+function toMetric(d, src) {
+  if (src === 'metric') { d._conv = false; return d; }
+  d._conv = true;
+  if (d.distancia     != null) d.distancia     = +(d.distancia     * MI2KM).toFixed(1);
+  if (d.odometro      != null) d.odometro      = +(d.odometro      * MI2KM).toFixed(1);
+  if (d.combustible   != null) d.combustible   = +(d.combustible   * GAL2L).toFixed(2);
+  if (d.combustMarcha != null) d.combustMarcha = +(d.combustMarcha * GAL2L).toFixed(2);
+  if (d.economia      != null) d.economia      = +(d.economia      * MPG2KML).toFixed(3);
+  if (d.velProm       != null) d.velProm       = +(d.velProm       * MI2KM).toFixed(1);
+  if (d.velMax        != null) d.velMax        = +(d.velMax        * MI2KM).toFixed(1);
+  return d;
+}
+
+/* === PARSER === */
+function numFlex(t, label, unitPat, gap) {
+  gap = gap || 80;
+  var safeU = (unitPat.indexOf('|') >= 0) ? '(?:' + unitPat + ')' : unitPat;
+  try {
+    var tight = new RegExp(label + '\\s*([\\d,.]+)\\s*' + safeU, 'i');
+    var loose  = new RegExp(label + '[^\\n]{0,' + gap + '}?([\\d,.]+)\\s*' + safeU, 'i');
+    var m = t.match(tight) || t.match(loose);
+    return (m && m[1] != null) ? parseFloat(m[1].replace(',','.')) : null;
+  } catch(e) { return null; }
+}
+function intFlex(t, lbl, u, g) { var v = numFlex(t,lbl,u,g); return v!=null ? Math.round(v) : null; }
+function numPat(t, pats) {
+  for (var p of pats) { try { var m=t.match(p); if(m&&m[1]!=null) return parseFloat(m[1].replace(',','.')); } catch(e){} }
+  return null;
+}
+function strPat(t, pats) {
+  for (var p of pats) { try { var m=t.match(p); if(m&&m[1]) return m[1].trim(); } catch(e){} }
+  return null;
+}
+
+function parseReport(raw) {
+  var t = raw.normalize('NFC');
+  var pref = document.getElementById('in-unidades').value;
+  var src  = (pref === 'auto') ? detectUnits(t) : 'metric';
+
+  var badge = document.getElementById('unit-badge');
+  var badgeTxt = document.getElementById('unit-badge-text');
+  if (src === 'imperial') {
+    badge.className = 'unit-detect imperial visible';
+    badgeTxt.textContent = 'PDF en unidades imperiales \u2014 convirtiendo a m\u00e9trico';
+  } else {
+    badge.className = 'unit-detect metric visible';
+    badgeTxt.textContent = 'PDF en sistema m\u00e9trico (km, litros)';
+  }
+
+  var dU = src === 'imperial' ? 'mi\\b' : 'km\\b';
+  var fU = src === 'imperial' ? 'gal\\b' : 'L\\b';
+  var eU = src === 'imperial' ? 'mpg|mi\\/gal' : 'km\\/L';
+  var sU = src === 'imperial' ? 'mph' : 'km\\/h';
+
+  var diagCodes = [];
+  var reD = /\[(\d+\/\d+)\]\s*[-\u2013]\s*([^\n\r]{3,80})/g;
+  var mD;
+  while ((mD = reD.exec(t)) !== null)
+    diagCodes.push({ code: mD[1], desc: mD[2].trim().substring(0, 65) });
+
+  var d = {
+    distancia:     numFlex(t, 'Distancia del Viaje',             dU),
+    combustible:   numFlex(t, 'Combustible del Viaje',           fU),
+    economia:      numFlex(t, 'Econom.a de Combustible',         eU),
+    velProm:       numFlex(t, 'Velocidad del Veh.culo Promedio', sU),
+    velMax:        numFlex(t, 'Velocidad M.xima',                sU),
+    rpmMax:        intFlex(t, 'RPM M.xima',                      'RPM'),
+    limRev:        intFlex(t, 'L.mite del Exceso de Rev',        'RPM') || 1800,
+    pctMarcha:     numFlex(t, 'Porcentaje de Marcha Lenta',      '%'),
+    combustMarcha: numFlex(t, 'Combustible de Marcha Lenta',     fU),
+    frenosDuros:   intFlex(t, 'Cuenta de Freno Duro',            '\\b'),
+    frenosFirmes:  intFlex(t, 'Cuenta de Freno Firme',           '\\b'),
+    diagCount:     intFlex(t, 'Registros de Diagn.stico',        '\\b'),
+    utilMotor:     numFlex(t, 'Utilizaci.n del Motor',           '%'),
+    utilVeh:       numFlex(t, 'Utilizaci.n del Veh.culo',        '%'),
+    odometro:      numPat(t, [/Od[o\u00f3]metro:\s*([\d,.]+)/i]),
+    periodo:       strPat(t, [/Viaje:\s*([\d\/]{5}[^\n\r]{5,55}?)(?=\s*File Name|\s*\n|$)/im,
+                              /Viaje:\s*([^\n\r]{10,60})/i]),
+    fechaImp:      strPat(t, [/Fecha de Impresi.n:\s*([^\n\r]{6,30})/i]),
+    diagCodes: diagCodes,
+  };
+  return toMetric(d, src);
+}
+
+/* === SEMAFORO === */
+function sem(v,bG,bA,inv){
+  if(v==null)return 'gray';
+  return inv?(v>=bG?'green':v>=bA?'amber':'red'):(v<=bG?'green':v<=bA?'amber':'red');
+}
+function semHtml(st){
+  var L={green:'\u00d3ptimo',amber:'Atenci\u00f3n',red:'Cr\u00edtico',gray:'Sin datos'};
+  return '<span class="sem sem-'+st+'"><span class="sem-dot"></span>'+L[st]+'</span>';
+}
+var DOT={green:'#22c55e',amber:'#f59e0b',red:'#ef4444',gray:'#6b7280'};
+function fmtN(v,d,u){return v==null?'\u2014':v.toFixed(d)+(u?' '+u:'');}
+function fmtM(v){
+  if(v==null)return '\u2014';
+  var s=document.getElementById('in-moneda').value==='PEN'?'S/':'$';
+  return s+' '+v.toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+/* === BUILD REPORT === */
+function buildReport(d) {
+  var cliente = document.getElementById('in-cliente').value.trim() || '\u2014';
+  var eco     = document.getElementById('in-eco').value.trim()     || '\u2014';
+  var vin     = document.getElementById('in-vin').value.trim()     || '\u2014';
+  var precio  = parseFloat(document.getElementById('in-precio').value) || 0;
+  var moneda  = document.getElementById('in-moneda').value;
+  var ecoB    = parseFloat(document.getElementById('umb-eco').value) || 3.0;
+  var ecoM    = ecoB - 0.5;
+  var velB    = parseFloat(document.getElementById('umb-vel').value) || 100;
+  var velM    = velB + 10;
+  var mlB     = parseFloat(document.getElementById('umb-ml').value) || 20;
+  var mlM     = mlB + 10;
+  var lim     = d.limRev || 1800;
+
+  var costoML = (d.combustMarcha != null && precio > 0) ? +(d.combustMarcha * precio).toFixed(2) : null;
+  var pctML   = (d.combustMarcha != null && d.combustible) ? (d.combustMarcha / d.combustible) * 100 : null;
+  var stML    = pctML == null ? 'gray' : pctML <= 5 ? 'green' : pctML <= 10 ? 'amber' : 'red';
+
+  document.getElementById('rp-cliente').textContent = cliente;
+  document.getElementById('rp-eco').textContent     = eco;
+  document.getElementById('rp-vin').textContent     = vin;
+  document.getElementById('rp-odo').textContent     = d.odometro ? d.odometro.toLocaleString('es-MX') + ' km' : '\u2014';
+  document.getElementById('rp-fecha').textContent   = d.fechaImp || '\u2014';
+  document.getElementById('rp-titulo').textContent  = 'Informe ejecutivo \u2014 ' + eco;
+  document.getElementById('rp-periodo').textContent = d.periodo ? 'Per\u00edodo: ' + d.periodo : '';
+  document.getElementById('rp-hoy').textContent     = new Date().toLocaleDateString('es-MX',{day:'2-digit',month:'long',year:'numeric'});
+  document.getElementById('rp-cost').textContent    = costoML != null ? fmtM(costoML) + ' ' + moneda : '\u2014';
+
+  var ci = document.getElementById('rp-conv-item');
+  if (d._conv) {
+    ci.style.display = '';
+    document.getElementById('rp-conv-badge').textContent = '\u27f3 Imperial \u2192 M\u00e9trico';
+  } else {
+    ci.style.display = 'none';
+  }
+
+  var indics = [
+    {nom:'Econom\u00eda de combustible',       disp:fmtN(d.economia,2,'km/L'),  umb:'\u2265'+ecoB.toFixed(1)+' km/L', st:sem(d.economia,ecoB,ecoM,true)},
+    {nom:'Velocidad m\u00e1xima',              disp:fmtN(d.velMax,1,'km/h'),    umb:'\u2264'+velB+' km/h',            st:sem(d.velMax,velB,velM,false)},
+    {nom:'RPM m\u00e1xima del motor',          disp:d.rpmMax?(d.rpmMax+' RPM'):'\u2014', umb:'<'+(lim+50)+' RPM',    st:sem(d.rpmMax,lim+50,lim+200,false)},
+    {nom:'% Marcha lenta',                     disp:fmtN(d.pctMarcha,1,'%'),    umb:'<'+mlB+'%',                      st:sem(d.pctMarcha,mlB,mlM,false)},
+    {nom:'Combustible marcha lenta',           disp:pctML!=null?(pctML.toFixed(1)+'% del total'):'\u2014', umb:'<5% del total', st:stML},
+    {nom:'Frenos duros',                       disp:d.frenosDuros!=null?(d.frenosDuros+' eventos'):'\u2014', umb:'0 eventos', st:sem(d.frenosDuros,0,3,false)},
+    {nom:'Registros de diagn\u00f3stico',      disp:d.diagCount!=null?(d.diagCount+' registros'):'\u2014',   umb:'0 registros',st:sem(d.diagCount,0,5,false)},
+    {nom:'Utilizaci\u00f3n del veh\u00edculo', disp:fmtN(d.utilVeh,2,'%'),      umb:'>15%',                           st:sem(d.utilVeh,9999,15,true)},
+  ];
+
+  var score=0,tot=0;
+  indics.forEach(function(ind){ if(ind.st!=='gray'){ tot+=100/8; if(ind.st==='green') score+=100/8; else if(ind.st==='amber') score+=100/16; }});
+  var fs = tot > 0 ? Math.round(score) : null;
+  var sEl = document.getElementById('rp-score');
+  sEl.textContent = fs != null ? fs : '\u2014';
+  sEl.style.color = fs==null?'#6b7280':fs>=75?'#c9a84c':fs>=50?'#f59e0b':'#ef4444';
+
+  var kpis = [
+    {lbl:'Distancia total',    val:d.distancia?d.distancia.toLocaleString('es-MX'):'\u2014', unit:'km',       st:sem(d.economia,ecoB,ecoM,true)},
+    {lbl:'Econom\u00eda',     val:fmtN(d.economia,2),   unit:'km/L',     st:sem(d.economia,ecoB,ecoM,true)},
+    {lbl:'Vel. m\u00e1xima',  val:fmtN(d.velMax,1),     unit:'km/h',     st:sem(d.velMax,velB,velM,false)},
+    {lbl:'Frenos duros',       val:d.frenosDuros!=null?d.frenosDuros:'\u2014', unit:'eventos', st:sem(d.frenosDuros,0,3,false)},
+    {lbl:'% Marcha lenta',    val:fmtN(d.pctMarcha,1),  unit:'%',        st:sem(d.pctMarcha,mlB,mlM,false)},
+    {lbl:'RPM m\u00e1xima',   val:d.rpmMax?d.rpmMax.toLocaleString():'\u2014', unit:'RPM', st:sem(d.rpmMax,lim+50,lim+200,false)},
+    {lbl:'Diagn\u00f3sticos', val:d.diagCount!=null?d.diagCount:'\u2014', unit:'registros', st:sem(d.diagCount,0,5,false)},
+    {lbl:'Util. veh\u00edculo',val:fmtN(d.utilVeh,2),   unit:'%',        st:sem(d.utilVeh,9999,15,true)},
+  ];
+  document.getElementById('rp-kpis').innerHTML = kpis.map(function(k){
+    return '<div class="kpi-card"><div class="kpi-dot" style="background:'+DOT[k.st]+'"></div><div><div class="kpi-lbl">'+k.lbl+'</div><div class="kpi-val">'+k.val+' <span class="kpi-unit">'+k.unit+'</span></div></div></div>';
+  }).join('');
+
+  document.getElementById('rp-tabla').innerHTML = indics.map(function(ind){
+    return '<tr><td>'+ind.nom+'</td><td style="font-weight:600;font-family:var(--mono)">'+ind.disp+'</td><td style="color:var(--text2)">'+ind.umb+'</td><td>'+semHtml(ind.st)+'</td></tr>';
+  }).join('');
+
+  var diagEl = document.getElementById('rp-diag');
+  if (d.diagCodes && d.diagCodes.length > 0) {
+    diagEl.innerHTML = '<div class="diag-pills">' + d.diagCodes.map(function(c){ return '<span class="diag-pill">['+c.code+'] '+c.desc+'</span>'; }).join('') + '</div>';
+  } else if (d.diagCount === 0) {
+    diagEl.innerHTML = '<p class="no-diag">Sin c\u00f3digos de diagn\u00f3stico registrados en el per\u00edodo.</p>';
+  } else {
+    diagEl.innerHTML = '<p class="no-diag">'+(d.diagCount!=null?d.diagCount+' registros \u2014 consultar DiagnosticLink.':'No se encontraron c\u00f3digos.')+'</p>';
+  }
+
+  var sym = moneda === 'PEN' ? 'S/' : '$';
+  var finds = [];
+  if (d._conv) finds.push({c:'#f59e0b',bg:'rgba(245,158,11,.08)',txt:'<strong>Conversi\u00f3n autom\u00e1tica:</strong> El PDF estaba en unidades imperiales. Todos los valores fueron convertidos al sistema m\u00e9trico.'});
+  if (d.frenosDuros > 0) finds.push({c:'#ef4444',bg:'rgba(239,68,68,.08)',txt:'Se registraron <strong>'+d.frenosDuros+'</strong> freno(s) duro(s). Revisar conducta del operador e inspeccionar el sistema de frenado.'});
+  if (d.diagCount > 0) finds.push({c:'#f59e0b',bg:'rgba(245,158,11,.08)',txt:'Existen <strong>'+d.diagCount+'</strong> registros de diagn\u00f3stico activos. Conectar DiagnosticLink antes del siguiente viaje.'});
+  if (costoML != null && costoML > 0) finds.push({c:costoML<2000?'#f59e0b':'#ef4444',bg:'rgba(201,168,76,.08)',txt:'<strong>Costo estimado de marcha lenta: '+sym+' '+costoML.toLocaleString('es-MX',{minimumFractionDigits:2})+'</strong> &mdash; '+(d.combustMarcha?d.combustMarcha.toFixed(2):'?')+' L &times; '+sym+' '+precio.toFixed(2)+'/L durante el '+fmtN(d.pctMarcha,1,'%')+' del tiempo de viaje.'});
+  if (d.velMax > velB + 5) finds.push({c:'#ef4444',bg:'rgba(239,68,68,.08)',txt:'Velocidad m\u00e1xima de <strong>'+(d.velMax?d.velMax.toFixed(1):'?')+' km/h</strong> excede el l\u00edmite operativo ('+velB+' km/h). Verificar limitador de velocidad en el ECM.'});
+  if (d.pctMarcha > mlB && costoML == null) finds.push({c:'#f59e0b',bg:'rgba(245,158,11,.08)',txt:'Marcha lenta en <strong>'+(d.pctMarcha?d.pctMarcha.toFixed(1):'?')+'%</strong> del tiempo de viaje. Implementar pol\u00edtica de apagado a 5 minutos sin movimiento.'});
+  if (d.rpmMax > lim + 100) finds.push({c:'#f59e0b',bg:'rgba(245,158,11,.08)',txt:'RPM m\u00e1xima de <strong>'+d.rpmMax+' RPM</strong> supera el l\u00edmite ('+lim+' RPM). Capacitar al operador en uso del freno de motor.'});
+  if (!finds.length) finds.push({c:'#22c55e',bg:'rgba(34,197,94,.08)',txt:'No se detectaron hallazgos cr\u00edticos. La operaci\u00f3n del veh\u00edculo se encuentra dentro de los par\u00e1metros recomendados.'});
+  document.getElementById('rp-findings').innerHTML = finds.map(function(f){
+    return '<div class="finding"><div class="finding-bullet" style="background:'+f.bg+';border:1.5px solid '+f.c+'"></div><span>'+f.txt+'</span></div>';
+  }).join('');
+}
+
+/* === GENERATE === */
+async function generar() {
+  if (!pdfFile) return;
+  hideError();
+  document.getElementById('btn-gen').disabled = true;
+  var lb = document.getElementById('loading-bar');
+  lb.style.display = 'flex';
+  try {
+    document.getElementById('load-msg').textContent = 'Leyendo PDF\u2026';
+    var txt = await extractText(pdfFile);
+    document.getElementById('load-msg').textContent = 'Calculando indicadores\u2026';
+    var d = parseReport(txt);
+    buildReport(d);
+    lb.style.display = 'none';
+    document.getElementById('fase-form').style.display    = 'none';
+    document.getElementById('fase-reporte').style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch(e) {
+    lb.style.display = 'none';
+    showError(e.message || 'Error al procesar el PDF.');
+    document.getElementById('btn-gen').disabled = false;
+  }
+}
+
+/* === RESET === */
+function resetApp() {
+  document.getElementById('fase-reporte').style.display = 'none';
+  document.getElementById('fase-form').style.display    = 'block';
+  document.getElementById('btn-gen').disabled = true;
+  document.getElementById('drop-label').textContent = 'Seleccionar reporte DDEC (PDF)';
+  document.getElementById('drop-sub').textContent   = 'Toca aqu\u00ed para seleccionar \u2022 Sin internet requerido \u2022 M\u00e9trico e imperial';
+  document.getElementById('drop-pdf').classList.remove('has-file');
+  document.getElementById('drop-icon').innerHTML = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 12V3M9 3L6 6M9 3l3 3" stroke="#c9a84c" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 13v1.5A1.5 1.5 0 003.5 16h11a1.5 1.5 0 001.5-1.5V13" stroke="#c9a84c" stroke-width="1.4" stroke-linecap="round"/></svg>';
+  document.getElementById('fi').value = '';
+  document.getElementById('unit-badge').className = 'unit-detect';
+  pdfFile = null;
+  hideError();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showError(m) { var e = document.getElementById('error-box'); e.textContent = m; e.style.display = 'block'; }
+function hideError()  { document.getElementById('error-box').style.display = 'none'; }
+</script>
+</body>
+</html>
